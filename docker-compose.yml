@@ -1,0 +1,89 @@
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: quotaguard-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: quotaguard
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgrespassword
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d quotaguard"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - quotaguard-net
+
+  redis:
+    image: redis:7-alpine
+    container_name: quotaguard-redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes --appendfsync everysec
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - quotaguard-net
+
+  gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: quotaguard-gateway
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      - APP_NAME=QuotaGuard
+      - APP_ENV=production
+      - DEBUG=false
+      - DATABASE_URL=postgresql+asyncpg://postgres:postgrespassword@postgres:5432/quotaguard
+      - REDIS_URL=redis://redis:6379/0
+      - QUOTAGUARD_KEY_PEPPER=prod_pepper_do_not_use_in_prod_entropy_32chars_min_length!!
+      - JWT_SECRET_KEY=prod_jwt_secret_must_be_changed_in_prod_at_least_32_bytes_long!
+      - RATE_LIMIT_FAILURE_POLICY=FAIL_CLOSED
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - quotaguard-net
+
+  metering_worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: quotaguard-metering-worker
+    restart: unless-stopped
+    command: ["python", "-m", "quotaguard.workers.metering_worker"]
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://postgres:postgrespassword@postgres:5432/quotaguard
+      - REDIS_URL=redis://redis:6379/0
+      - QUOTAGUARD_KEY_PEPPER=prod_pepper_do_not_use_in_prod_entropy_32chars_min_length!!
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - quotaguard-net
+
+volumes:
+  pgdata:
+  redisdata:
+
+networks:
+  quotaguard-net:
+    driver: bridge
