@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter
 
 from quotaguard.api.dependencies import DBSession, require_permission
 from quotaguard.api.schemas import UsageSummaryResponse

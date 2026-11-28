@@ -1,6 +1,5 @@
 """FastAPI integration tests: /v1/quote, /health, /ready, admin endpoints."""
 
-
 import pytest
 from httpx import ASGITransport, AsyncClient
 

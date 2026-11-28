@@ -103,9 +103,7 @@ class AuthService:
         """Decode and validate a signed JWT token, returning an admin principal."""
         try:
             secret = self._settings.jwt_secret_key.get_secret_value()
-            payload: dict[str, Any] = decode_jwt_token(
-                token, secret, self._settings.jwt_algorithm
-            )
+            payload: dict[str, Any] = decode_jwt_token(token, secret, self._settings.jwt_algorithm)
         except jwt.ExpiredSignatureError as exc:
             raise AuthenticationError("JWT token has expired.") from exc
         except jwt.InvalidTokenError as exc:

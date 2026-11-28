@@ -2,18 +2,25 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import redis.asyncio as aioredis
 from redis.asyncio import Redis
+from redis.asyncio.connection import Connection
 
 from quotaguard.core.config import get_settings
 
-_redis_pool: aioredis.ConnectionPool | None = None
-_redis_client: Redis | None = None
+if TYPE_CHECKING:
+    RedisType = Redis[Any]
+else:
+    RedisType = Redis
 
 
-def get_redis_pool() -> aioredis.ConnectionPool:
+_redis_pool: aioredis.ConnectionPool[Connection] | None = None
+_redis_client: RedisType | None = None
+
+
+def get_redis_pool() -> aioredis.ConnectionPool[Connection]:
     """Return or initialize the singleton Redis connection pool."""
     global _redis_pool
     if _redis_pool is None:
@@ -26,12 +33,15 @@ def get_redis_pool() -> aioredis.ConnectionPool:
     return _redis_pool
 
 
-def get_redis_client() -> Redis:
+def get_redis_client() -> RedisType:
     """Return an active asynchronous Redis client from the shared connection pool."""
     global _redis_client
     if _redis_client is None:
         pool = get_redis_pool()
-        _redis_client = Redis(connection_pool=pool)
+        _redis_client = Redis(
+            connection_pool=pool,
+            decode_responses=True,
+        )
     return _redis_client
 
 

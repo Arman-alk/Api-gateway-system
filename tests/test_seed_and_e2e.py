@@ -1,21 +1,17 @@
 """End-to-end integration test verifying seed data, admin authentication, and quote generation."""
 
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
 import pytest
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from quotaguard.core.security import hash_password, verify_password
-from quotaguard.domain.enums import PermissionCode, PlanTier, RoleType, SubscriptionStatus
+from quotaguard.domain.enums import PlanTier, RoleType
 from quotaguard.infrastructure.models import (
-    ApiKeyModel,
-    OrganizationModel,
-    PermissionModel,
     RoleModel,
-    RolePermissionModel,
-    SubscriptionModel,
     SubscriptionPlanModel,
     UserModel,
     UserRoleModel,
@@ -27,17 +23,44 @@ class TestSeedAndE2EWorkflow:
     """Verify seed data models, admin login, and end-to-end API access."""
 
     async def test_seed_plans_and_admin_user(self, db_session: AsyncSession) -> None:
-        """Verify that subscription plans, roles, permissions, and admin user can be seeded and used."""
+        """Verify that subscription plans, roles, permissions,
+        and admin users can be seeded and used."""
+
         now = datetime.now(UTC)
 
-        # 1. Seed Plans (Idempotent)
-        from sqlalchemy import select
-
         plans_data = [
-            {"tier": PlanTier.FREE.value, "name": "Free Tier", "rps": 2, "rpm": 60, "quota": 10_000, "burst": 5},
-            {"tier": PlanTier.STARTER.value, "name": "Starter", "rps": 10, "rpm": 400, "quota": 100_000, "burst": 20},
-            {"tier": PlanTier.PRO.value, "name": "Pro", "rps": 50, "rpm": 2_000, "quota": 1_000_000, "burst": 100},
-            {"tier": PlanTier.ENTERPRISE.value, "name": "Enterprise", "rps": 200, "rpm": 8_000, "quota": 10_000_000, "burst": 500},
+            {
+                "tier": PlanTier.FREE.value,
+                "name": "Free Tier",
+                "rps": 2,
+                "rpm": 60,
+                "quota": 10_000,
+                "burst": 5,
+            },
+            {
+                "tier": PlanTier.STARTER.value,
+                "name": "Starter",
+                "rps": 10,
+                "rpm": 400,
+                "quota": 100_000,
+                "burst": 20,
+            },
+            {
+                "tier": PlanTier.PRO.value,
+                "name": "Pro",
+                "rps": 50,
+                "rpm": 2_000,
+                "quota": 1_000_000,
+                "burst": 100,
+            },
+            {
+                "tier": PlanTier.ENTERPRISE.value,
+                "name": "Enterprise",
+                "rps": 200,
+                "rpm": 8_000,
+                "quota": 10_000_000,
+                "burst": 500,
+            },
         ]
         for p in plans_data:
             stmt = select(SubscriptionPlanModel).where(SubscriptionPlanModel.tier == p["tier"])
@@ -149,8 +172,9 @@ class TestSeedAndE2EWorkflow:
             assert plaintext_key.startswith("qg_live_")
 
             # 8. Use the newly created API Key to query /v1/quote
-            from quotaguard.infrastructure.redis import get_redis_client
             from test_rate_limiter import FakeRedisWithScript
+
+            from quotaguard.infrastructure.redis import get_redis_client
 
             fake_redis = FakeRedisWithScript()
             app.dependency_overrides[get_redis_client] = lambda: fake_redis

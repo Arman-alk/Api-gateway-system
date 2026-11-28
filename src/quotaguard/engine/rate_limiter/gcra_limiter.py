@@ -5,8 +5,6 @@ import time
 from pathlib import Path
 from typing import Any
 
-from redis.asyncio import Redis
-
 from quotaguard.core.exceptions import (
     InfrastructureUnavailableError,
     QuotaExceededError,
@@ -154,7 +152,7 @@ class GCRARateLimiter:
         """
         quota_key = f"quota:org:{organization_id}:{period_bucket}"
         try:
-            current = await self._redis.incr(quota_key)
+            current = int(await self._redis.incr(quota_key))
             # Set 35-day TTL on first creation to ensure auto-expiry
             if current == 1:
                 await self._redis.expire(quota_key, 35 * 24 * 3600)
